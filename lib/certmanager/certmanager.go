@@ -13,6 +13,10 @@ import (
 	"os/exec"
 )
 
+// opensslPasswordEnv is the environment variable used to pass the private key
+// password to the openssl child process.
+const opensslPasswordEnv = "ESPRESSO_KEY_PASSWORD"
+
 // SigningCredentials holds the certificate and private key for PDF signing
 type SigningCredentials struct {
 	Certificate *x509.Certificate
@@ -133,6 +137,7 @@ func parseEncryptedPKCS8PrivateKey(data, password []byte) (interface{}, error) {
 		return nil, err
 	}
 	tmpName := tmpFile.Name()
+	tmpFile.Close()
 	defer os.Remove(tmpName)
 
 	err = os.WriteFile(tmpName, pem.EncodeToMemory(&pem.Block{
@@ -149,10 +154,14 @@ func parseEncryptedPKCS8PrivateKey(data, password []byte) (interface{}, error) {
 		return nil, err
 	}
 	decryptedName := decryptedTmpFile.Name()
+	decryptedTmpFile.Close()
 	defer os.Remove(decryptedName)
 
-	// Use OpenSSL to decrypt the key
-	cmd := exec.Command("openssl", "pkcs8", "-in", tmpName, "-out", decryptedName, "-passin", "pass:"+string(password))
+	// Use OpenSSL to decrypt the key. The password is handed over through the
+	// child's environment rather than its argument list, because command-line
+	// arguments are readable by every local user (e.g. via ps or /proc/<pid>/cmdline).
+	cmd := exec.Command("openssl", "pkcs8", "-in", tmpName, "-out", decryptedName, "-passin", "env:"+opensslPasswordEnv)
+	cmd.Env = append(os.Environ(), opensslPasswordEnv+"="+string(password))
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 
