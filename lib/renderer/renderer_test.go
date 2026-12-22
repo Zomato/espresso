@@ -9,15 +9,21 @@ import (
 	"github.com/Zomato/espresso/lib/browser_manager"
 	"github.com/Zomato/espresso/lib/templatestore"
 	"github.com/Zomato/espresso/lib/workerpool"
+	"github.com/go-rod/rod/lib/launcher"
 	"github.com/go-rod/rod/lib/proto"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGetHtmlPdf(t *testing.T) {
 	ctx := context.Background()
-	os.Setenv("ROD_BROWSER_BIN", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+	if os.Getenv("ROD_BROWSER_BIN") == "" {
+		browserPath, found := launcher.LookPath()
+		require.True(t, found, "no Chrome or Chromium found; install one or set ROD_BROWSER_BIN")
+		t.Setenv("ROD_BROWSER_BIN", browserPath)
+	}
 	err := browser_manager.Init(ctx, 1)
-	assert.NoError(t, err)
+	require.NoError(t, err, "browser failed to start")
 	concurrency := 2
 
 	workerpool.Initialize(concurrency,
