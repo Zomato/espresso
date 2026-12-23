@@ -57,7 +57,10 @@ func GetHtmlPdf(ctx context.Context, params *GetHtmlPdfInput, storeAdapter *temp
 		unmarshaledData["metadata"] = metaInfo
 	}
 
-	page := browser_manager.GetTab()
+	page, err := browser_manager.GetTab()
+	if err != nil {
+		return nil, fmt.Errorf("unable to get browser tab: %v", err)
+	}
 	defer func() {
 		duration = time.Since(startTime)
 		log.Logger.Info(ctx, "closing tab at", map[string]any{"duration": duration})

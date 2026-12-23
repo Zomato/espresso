@@ -2,6 +2,7 @@ package browser_manager
 
 import (
 	"context"
+	"fmt"
 
 	log "github.com/Zomato/espresso/lib/logger"
 	"github.com/go-rod/rod"
@@ -20,7 +21,7 @@ func isLocalScheme(s string) bool {
 // outbound request that fails the shared allowlist check in lib/common. The
 // allowlist is read live on every request, so hot-reloading via
 // common.SetAllowedDomains takes effect without re-initialising the pool.
-func attachRequestFilter(page *rod.Page) {
+func attachRequestFilter(page *rod.Page) error {
 	router := page.HijackRequests()
 	err := router.Add("*", "", func(h *rod.Hijack) {
 		u := h.Request.URL()
@@ -46,8 +47,8 @@ func attachRequestFilter(page *rod.Page) {
 		h.ContinueRequest(&proto.FetchContinueRequest{})
 	})
 	if err != nil {
-		log.Logger.Error(context.Background(), "failed to register request hijack", err, nil)
-		return
+		return fmt.Errorf("failed to register request hijack: %w", err)
 	}
 	go router.Run()
+	return nil
 }
