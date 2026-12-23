@@ -86,7 +86,9 @@ func Init(ctx context.Context, tabPool int) error {
 
 	log.Logger.Info(ctx, "Browser Connected Successfully", nil)
 
-	InitializeTabManager(ctx, tabPool)
+	if err := InitializeTabManager(ctx, tabPool); err != nil {
+		return fmt.Errorf("failed to initialize tab pool: %w", err)
+	}
 
 	return nil
 }
