@@ -251,23 +251,33 @@ func (context *SignContext) createPropBuild() string {
 
 func SignPdfStream(ctx context.Context, pdfStream io.Reader, cert *x509.Certificate, privateKey crypto.Signer) ([]byte, error) {
 
-	var pdfBuffer bytes.Buffer
-	_, err := io.Copy(&pdfBuffer, pdfStream)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read pdf stream: %v", err)
+	var inputPdf *bytes.Reader
+	if r, ok := pdfStream.(*bytes.Reader); ok && r.Size() > 0 && int64(r.Len()) == r.Size() {
+		// A fresh bytes.Reader already has the random-access data we need.
+		// Copy its cursor, not the PDF bytes, and preserve consumption of
+		// the caller's reader just as io.Copy would.
+		snapshot := *r
+		inputPdf = &snapshot
+		if _, err := r.Seek(0, io.SeekEnd); err != nil {
+			return nil, fmt.Errorf("failed to read pdf stream: %v", err)
+		}
+	} else {
+		// General readers (including partially consumed bytes.Readers) retain
+		// the original behavior: buffer only the unread bytes.
+		var pdfBuffer bytes.Buffer
+		if _, err := io.Copy(&pdfBuffer, pdfStream); err != nil {
+			return nil, fmt.Errorf("failed to read pdf stream: %v", err)
+		}
+		inputPdf = bytes.NewReader(pdfBuffer.Bytes())
 	}
 
-	pdfBytes := pdfBuffer.Bytes()
-
-	pdfReader, err := pdf.NewReader(bytes.NewReader(pdfBytes), int64(len(pdfBytes)))
+	size := inputPdf.Size()
+	pdfReader, err := pdf.NewReader(inputPdf, size)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create PDF reader: %v", err)
 	}
 
 	outputBuffer := new(bytes.Buffer)
-
-	inputPdf := bytes.NewReader(pdfBytes)
-	size := int64(len(pdfBytes))
 
 	err = Sign(inputPdf, outputBuffer, pdfReader, size, SignData{
 		Signature: SignDataSignature{
