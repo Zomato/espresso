@@ -205,6 +205,15 @@ func SignPDF(ctx context.Context, req *SignPDFDto, fileStoreAdapter *templatesto
 	if err != nil {
 		return fmt.Errorf("failed to get input file: %v", err)
 	}
+	// Disk and S3 adapters return readers that own open resources. Close
+	// them on every return path; stream-backed readers need no cleanup.
+	if closer, ok := freader.(io.Closer); ok {
+		defer func() {
+			if err := closer.Close(); err != nil {
+				svcUtils.Logger.Error(ctx, "failed to close input PDF", err, nil)
+			}
+		}()
+	}
 	// Start loading credentials in parallel if signing is enabled
 	var credWg sync.WaitGroup
 	var credErr error
