@@ -102,7 +102,7 @@ func GeneratePDF(ctx context.Context, req *PDFDto, templateStoreAdapter *templat
 			return fmt.Errorf("failed to load signing credentials: %v", credErr)
 		}
 
-		pdfReader := bytes.NewReader(pdfBytes)
+		pdfReader = bytes.NewReader(pdfBytes)
 		signedPDF, err := signer.SignPdfStream(ctx, pdfReader, credentials.Certificate, credentials.PrivateKey)
 		if err != nil {
 			return fmt.Errorf("failed to sign pdf using SignPdfStream: %v", err)
